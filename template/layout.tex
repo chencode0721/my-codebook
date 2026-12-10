@@ -1,0 +1,46 @@
+% Shared styling. Change this file once to update the whole book.
+\usepackage{fancyhdr,titlesec,fvextra,needspace,tocloft}
+\definecolor{ink}{HTML}{20364D}
+\definecolor{shadecolor}{HTML}{F3F6F9}
+\setlength{\columnsep}{7mm}
+\setlength{\columnseprule}{0.15pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlength{\headheight}{15pt}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{ink}\BookTitle}
+\fancyhead[R]{\small\sffamily\color{ink}\BookVersion\enspace |\enspace\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\tocloftpagestyle{fancy}
+\fancyfoot[L]{\scriptsize\sffamily\color{ink}Competitive programming / reference notes}
+\fancyfoot[R]{\scriptsize\sffamily\color{ink}\thepage}
+\titleformat{\section}{\Large\bfseries\sffamily\color{ink}}{\thesection}{0.5em}{}
+\titleformat{\subsection}{\large\bfseries\sffamily\color{ink}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{ink}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{11pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+\titlespacing*{\subsubsection}{0pt}{5pt}{1pt}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{2}
+\renewcommand{\contentsname}{Contents 目錄}
+\setlength{\cftbeforesecskip}{2pt}
+\setlength{\cftbeforesubsecskip}{0pt}
+\setlength{\cftsecindent}{0pt}
+\setlength{\cftsubsecindent}{1em}
+\setlength{\cftsubsecnumwidth}{2.5em}
+\renewcommand{\cftsecfont}{\bfseries\small}
+\renewcommand{\cftsubsecfont}{\small}
+\renewcommand{\cfttoctitlefont}{\Large\bfseries\sffamily\color{ink}}
+\renewcommand{\cftaftertoctitleskip}{4pt}
+\RecustomVerbatimEnvironment{Verbatim}{Verbatim}{breaklines=true,fontsize=\footnotesize,tabsize=4}
+\ifcsname Highlighting\endcsname
+  \RecustomVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\},breaklines=true,fontsize=\footnotesize,tabsize=4}
+\fi
+\newcommand{\BookBanner}{%
+  {\LARGE\bfseries\sffamily\color{ink}\BookTitle\par}%
+  \vspace{2pt}{\small\BookSubtitle\enspace /\enspace\BookVersion\par}%
+  \vspace{5pt}\hrule\vspace{4pt}%
+}

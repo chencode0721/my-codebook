@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Build a searchable, two-column codebook from Markdown and source files."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent
+LANG = {'.cpp': 'cpp', '.hpp': 'cpp', '.cc': 'cpp', '.c': 'c', '.h': 'c',
+        '.py': 'python', '.java': 'java', '.txt': 'text'}
+READER = 'markdown+yaml_metadata_block+tex_math_dollars+fenced_code_blocks-raw_tex-raw_html'
+
+
+def run(args, cwd=ROOT, input_text=None):
+    result = subprocess.run([str(a) for a in args], cwd=cwd, text=True,
+                            encoding='utf-8', errors='replace', input=input_text,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if result.returncode:
+        raise RuntimeError('Command failed: ' + ' '.join(map(str, args)) + '\n' + result.stdout[-12000:])
+    return result.stdout
+
+
+def words(s):
+    return [{'t': 'Space'} if x == ' ' else {'t': 'Str', 'c': x}
+            for x in re.split(r'( )', s) if x]
+
+
+def plain(node):
+    if isinstance(node, list):
+        return ''.join(plain(x) for x in node)
+    if not isinstance(node, dict):
+        return ''
+    t, c = node.get('t'), node.get('c')
+    if t in ('Str', 'MetaString'):
+        return c
+    if t in ('Space', 'SoftBreak', 'LineBreak'):
+        return ' '
+    if t == 'Code':
+        return c[1]
+    return plain(c)
+
+
+def heading(level, label, ident):
+    return {'t': 'Header', 'c': [level, [ident, [], []], words(label)]}
+
+
+def para(label):
+    return {'t': 'Para', 'c': words(label)}
+
+
+def checksum(code):
+    # Canonicalization: CRLF/CR -> LF; remove final LF(s), preserve all other spaces.
+    canonical = code.replace('\r\n', '\n').replace('\r', '\n').rstrip('\n')
+    return hashlib.sha256(canonical.encode('utf-8')).hexdigest()[:8]
+
+
+def category_title(folder, config):
+    return config.get('categories', {}).get(folder, re.sub(r'^\d+[_ -]*', '', folder).replace('_', ' '))
+
+
+def entries(notes):
+    """Only immediate category folders; sort by folder and relative file path."""
+    if not notes.is_dir():
+        raise ValueError(f'Notes directory not found: {notes}')
+    for folder in sorted(notes.iterdir(), key=lambda p: p.name.casefold()):
+        if folder.name.startswith('.') or not folder.is_dir():
+            continue
+        files = [p for p in folder.rglob('*') if p.is_file()
+                 and p.suffix.lower() in {'.md', *LANG}
+                 and not any(part.startswith('.') for part in p.relative_to(folder).parts)
+                 and p.name.lower() != 'readme.md']
+        if files:
+            yield folder.name, sorted(files, key=lambda p: p.relative_to(folder).as_posix().casefold())
+
+
+def metadata_problems(meta):
+    item = meta.get('problems', {})
+    if item.get('t') == 'MetaList':
+        return [plain(x).strip() for x in item['c'] if plain(x).strip()]
+    value = plain(item).strip()
+    return [value] if value else []
+
+
+def transform(blocks, prefix, show_hash):
+    """Shift note headings below subsection; add hash before each code block."""
+    result = []
+    identifiers = {}
+    for b in blocks:
+        if b['t'] == 'Header':
+            old = b['c'][1][0]
+            new = prefix + '-' + old
+            identifiers[old] = new
+            b['c'][0] = min(5, max(3, b['c'][0] + 1))
+            b['c'][1][0] = new
+    def fix_links(obj):
+        if isinstance(obj, dict):
+            if obj.get('t') == 'Link':
+                target = obj['c'][2][0]
+                if target.startswith('#') and target[1:] in identifiers:
+                    obj['c'][2][0] = '#' + identifiers[target[1:]]
+            for val in obj.values():
+                fix_links(val)
+        elif isinstance(obj, list):
+            for val in obj:
+                fix_links(val)
+    fix_links(blocks)
+    for b in blocks:
+        if b['t'] == 'CodeBlock':
+            if show_hash:
+                result.append({'t': 'RawBlock', 'c': ['latex',
+                    r'\Needspace{5\baselineskip}\noindent{\scriptsize\ttfamily\color{ink} SHA256: ' + checksum(b['c'][1]) + r'}\par\nopagebreak[4]']})
+            # Plain code gets highlighting environment, too.
+            if not b['c'][0][1]:
+                b['c'][0][1] = ['text']
+        result.append(b)
+    return result
+
+
+def assemble(notes, config):
+    doc = json.loads(run(['pandoc', '-f', READER, '-t', 'json'], input_text=''))
+    doc['blocks'] = [{'t': 'RawBlock', 'c': ['latex', r'\BookBanner\tableofcontents\vspace{4pt}']}]
+    index = {}
+    count = 0
+    for n, (folder, files) in enumerate(entries(notes), 1):
+        doc['blocks'].append(heading(1, category_title(folder, config), f'category-{n}'))
+        for path in files:
+            count += 1
+            ident = f'note-{count}'
+            title = re.sub(r'^\d+[_ -]*', '', path.stem).replace('_', ' ')
+            problems = []
+            if path.suffix.lower() == '.md':
+                note = json.loads(run(['pandoc', '-f', READER, '-t', 'json', path]))
+                blocks = note['blocks']
+                meta = note['meta']
+                if blocks and blocks[0]['t'] == 'Header' and blocks[0]['c'][0] == 1:
+                    title = plain(blocks.pop(0)['c'][2])
+                elif 'title' in meta:
+                    title = plain(meta['title'])
+                problems = metadata_problems(meta)
+            else:
+                blocks = [{'t': 'CodeBlock', 'c': [['', [LANG[path.suffix.lower()]], []], path.read_text(encoding='utf-8-sig').rstrip('\n')]}]
+            doc['blocks'].append(heading(2, title, ident))
+            if problems:
+                doc['blocks'].append(para('題目：' + ' / '.join(problems)))
+                for problem in problems:
+                    index.setdefault(problem, []).append((title, ident))
+            doc['blocks'].extend(transform(blocks, ident, config.get('show_hash', True)))
+    if not count:
+        raise ValueError('No notes found. Add .md or source files in notes/<category>/.')
+    if index:
+        doc['blocks'].append(heading(1, 'Problem Index 題目索引', 'problem-index'))
+        for problem, refs in sorted(index.items(), key=lambda x: x[0].casefold()):
+            line = words(problem + '：')
+            for i, (title, ident) in enumerate(refs):
+                if i:
+                    line += words(' / ')
+                line.append({'t': 'Link', 'c': [['', [], []], words(title), ['#' + ident, '']]})
+            doc['blocks'].append({'t': 'Para', 'c': line})
+    return doc, count
+
+
+def latex_escape(s):
+    table = {'\\': r'\textbackslash{}', '{': r'\{', '}': r'\}', '$': r'\$',
+             '&': r'\&', '#': r'\#', '%': r'\%', '_': r'\_',
+             '~': r'\textasciitilde{}', '^': r'\textasciicircum{}'}
+    return ''.join(table.get(c, c) for c in str(s))
+
+
+def build(notes, config_path, output):
+    for exe in ('pandoc', 'xelatex'):
+        if not shutil.which(exe):
+            raise RuntimeError(f'{exe} not found on PATH. See README.md.')
+    config = json.loads(config_path.read_text(encoding='utf-8'))
+    doc, count = assemble(notes, config)
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='codebook-') as tmp:
+        tmp = Path(tmp)
+        (tmp / 'book.json').write_text(json.dumps(doc, ensure_ascii=False), encoding='utf-8')
+        header = '\n'.join(r'\newcommand{\Book' + name + '}{' + latex_escape(config.get(key, default)) + '}'
+                           for name, key, default in [('Title', 'title', 'Personal Codebook'),
+                                                      ('Subtitle', 'subtitle', ''), ('Version', 'version', 'v0.1')])
+        (tmp / 'header.tex').write_text(header + '\n' + (ROOT / 'template/layout.tex').read_text(encoding='utf-8'), encoding='utf-8')
+        cmd = ['pandoc', 'book.json', '-f', 'json', '-t', 'latex', '-s', '--highlight-style=tango',
+               '-H', 'header.tex', '-o', 'codebook.tex', '-V', 'documentclass=article',
+               '-V', 'papersize=a4', '-V', 'fontsize=10pt', '-V', 'geometry=top=16mm,bottom=14mm,left=12mm,right=12mm,includeheadfoot',
+               '-V', 'mainfont=DejaVu Sans', '-V', 'sansfont=DejaVu Sans', '-V', 'monofont=DejaVu Sans Mono',
+               '-V', 'CJKmainfont=Noto Sans CJK TC', '-V', 'CJKsansfont=Noto Sans CJK TC',
+               '-V', 'CJKmonofont=Noto Sans Mono CJK TC', '-V', 'colorlinks=true', '-V', 'linkcolor=ink',
+               '-M', 'title-meta=' + config.get('title', 'Personal Codebook')]
+        if config.get('columns', 2) == 2:
+            cmd += ['-V', 'classoption=twocolumn']
+        run(cmd, tmp)
+        for _ in range(3):
+            run(['xelatex', '-interaction=nonstopmode', '-halt-on-error', '-file-line-error', 'codebook.tex'], tmp)
+        log = (tmp / 'codebook.log').read_text(encoding='utf-8', errors='replace')
+        warnings = [line for line in log.splitlines() if 'Missing character:' in line or 'Overfull \\hbox' in line]
+        if warnings:
+            print('Layout warnings:\n' + '\n'.join(warnings[:15]), file=sys.stderr)
+        shutil.copy2(tmp / 'codebook.pdf', output / 'codebook.pdf')
+        shutil.copy2(tmp / 'codebook.tex', output / 'codebook.tex')
+        (output / 'build.log').write_text(log, encoding='utf-8')
+    print(f'Built {count} notes -> {output / "codebook.pdf"}')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--notes', type=Path, default=ROOT / 'notes')
+    parser.add_argument('--config', type=Path, default=ROOT / 'config.json')
+    parser.add_argument('--output', type=Path, default=ROOT / 'dist')
+    args = parser.parse_args()
+    try:
+        build(args.notes.resolve(), args.config.resolve(), args.output.resolve())
+    except (RuntimeError, ValueError, OSError) as exc:
+        sys.exit(str(exc))
+
+
+if __name__ == '__main__':
+    main()
