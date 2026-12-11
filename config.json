@@ -1,7 +1,7 @@
 {
   "title": "Personal Codebook",
   "subtitle": "競程筆記 · C++ / UVA / Codeforces",
-  "version": "v0.2.1",
+  "version": "v0.2.2",
   "show_hash": false,
   "columns": 2,
   "categories": {
@@ -13,6 +13,8 @@
   "layout": {
     "margin_mm": 10,
     "column_gap_mm": 4,
-    "right_reserve_mm": 30
+    "right_reserve_mm": 30,
+    "top_margin_mm": 5,
+    "bottom_margin_mm": 5
   }
 }

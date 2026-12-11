@@ -57,7 +57,7 @@ function Table(t)
   for _,b in ipairs(t.bodies) do add(b.head,true); add(b.body,false) end
   add(t.foot.rows,false)
   if #rows==0 then return out end
-  out:insert(raw('\\par\\begingroup\\small\\setlength{\\tabcolsep}{3pt}\\renewcommand{\\arraystretch}{1.15}\\setlength{\\parskip}{0pt}'))
+  out:insert(raw('\\par\\begingroup\\small\\setlength{\\tabcolsep}{3pt}\\renewcommand{\\arraystretch}{1.05}\\setlength{\\parskip}{0pt}'))
   for i,r in ipairs(rows) do
     local top=i==1 and '\\hline ' or ''
     out:insert(raw('\\noindent\\begin{tabular}{'..table.concat(specs)..'}'..top..table.concat(r.cells,' & ')..' \\\\ \\hline\\end{tabular}\\par'..(r.head and i<#rows and '\\nopagebreak[4]' or '')))
@@ -174,7 +174,7 @@ def transform(blocks, prefix, show_hash):
 
 def assemble(notes, config):
     doc = json.loads(run(['pandoc', '-f', READER, '-t', 'json'], input_text=''))
-    doc['blocks'] = [{'t': 'RawBlock', 'c': ['latex', r'\BookBanner\tableofcontents\vspace{4pt}']}]
+    doc['blocks'] = [{'t': 'RawBlock', 'c': ['latex', r'\BookBanner\tableofcontents\vspace{2pt}']}]
     index = {}
     count = 0
     for n, (folder, files) in enumerate(entries(notes), 1):
@@ -244,9 +244,13 @@ def build(notes, config_path, output):
         raise ValueError('v0.2 uses the two-column competition layout (columns: 2).')
     layout = config.get('layout', {})
     margin = layout.get('margin_mm', 10)
+    top = layout.get('top_margin_mm', margin)
+    bottom = layout.get('bottom_margin_mm', margin)
     gap = layout.get('column_gap_mm', 4)
     reserve = layout.get('right_reserve_mm', 30)
     for name, value, low, high in [('margin_mm', margin, 5, 25),
+                                    ('top_margin_mm', top, 5, 25),
+                                    ('bottom_margin_mm', bottom, 5, 25),
                                     ('column_gap_mm', gap, 3, 12),
                                     ('right_reserve_mm', reserve, 20, 60)]:
         if type(value) not in (int, float) or not low <= value <= high:
@@ -261,11 +265,11 @@ def build(notes, config_path, output):
                                                       ('Subtitle', 'subtitle', ''), ('Version', 'version', 'v0.2'),
                                                       ('School', 'school', 'NFU'), ('Team', 'team', 'Ctrl C + Ctrl V')])
         header += '\n' + '\n'.join(r'\newcommand{\Book' + name + '}{' + str(value) + 'mm}'
-                                    for name, value in [('Margin', margin), ('Gap', gap), ('Reserve', reserve)])
+                                    for name, value in [('Margin', margin), ('Top', top), ('Bottom', bottom), ('Gap', gap), ('Reserve', reserve)])
         (tmp / 'header.tex').write_text(header + '\n' + (ROOT / 'template/layout.tex').read_text(encoding='utf-8'), encoding='utf-8')
         cmd = ['pandoc', 'book.json', '-f', 'json', '-t', 'latex', '-s', '--highlight-style=tango',
                '-H', 'header.tex', '-o', 'codebook.tex', '-V', 'documentclass=article',
-               '-V', 'papersize=a4', '-V', 'fontsize=10pt', '-V', f'geometry=margin={margin}mm,bottom={margin + 2}mm,noheadfoot',
+               '-V', 'papersize=a4', '-V', 'fontsize=10pt', '-V', f'geometry=left={margin}mm,right={margin}mm,top={top}mm,bottom={bottom + 2}mm,noheadfoot',
                '-V', 'mainfont=DejaVu Sans', '-V', 'sansfont=DejaVu Sans', '-V', 'monofont=DejaVu Sans Mono',
                '-V', 'CJKmainfont=Noto Sans CJK TC', '-V', 'CJKsansfont=Noto Sans CJK TC',
                '-V', 'CJKmonofont=Noto Sans Mono CJK TC', '-V', 'colorlinks=true', '-V', 'linkcolor=ink',

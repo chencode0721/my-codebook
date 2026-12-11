@@ -1,36 +1,36 @@
-
-% Codebook v0.2.1 Classic Black
+% Codebook v0.2.2 Compact: asymmetric two-column page, black headings.
 \usepackage{fancyhdr,fvextra,needspace,tocloft,tikz}
 \usepackage{titlesec,array}
-
-% Colors
 \definecolor{ink}{HTML}{000000}
 \definecolor{shadecolor}{HTML}{F3F6F9}
-
-% Page layout
 \setlength{\columnsep}{\BookGap}
 \setlength{\columnseprule}{0pt}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{3pt}
+\setlength{\parskip}{1pt}
 \setlength{\headheight}{0pt}
-
-% Code background
+% Keep the original code background and padding inside the column.
 \ifcsname Shaded\endcsname
-  \renewenvironment{Shaded}
-    {\begin{snugshade*}}
-    {\end{snugshade*}}
+  \renewenvironment{Shaded}{\setlength{\OuterFrameSep}{1pt}\setlength{\fboxsep}{1.5pt}\begin{snugshade*}}{\end{snugshade*}}
 \fi
-
 \setlength{\emergencystretch}{2em}
-\ifdefined\xeCJKsetup
-  \xeCJKsetup{CheckFullRight=true}
-\fi
+\ifdefined\xeCJKsetup\xeCJKsetup{CheckFullRight=true}\fi
+% Explicit 9pt body while retaining article's 8pt footnotesize for code.
+\makeatletter
+\renewcommand\normalsize{%
+  \@setfontsize\normalsize{9pt}{10.6pt}%
+  \abovedisplayskip 4pt plus 1pt minus 1pt%
+  \belowdisplayskip 4pt plus 1pt minus 1pt%
+  \abovedisplayshortskip 2pt plus 1pt%
+  \belowdisplayshortskip 2pt plus 1pt minus 1pt%
+}
+\makeatother
+\AtBeginDocument{\normalsize}
 \raggedbottom
 
 \pagestyle{empty}
 \tocloftpagestyle{empty}
-
-% Asymmetric two-column layout
+% Left column keeps the full page height. Only the right column is shortened.
+% The standard two-column output routine still handles ordinary page breaks.
 \makeatletter
 \let\BookOriginalOutputDblCol\@outputdblcol
 \renewcommand{\@outputdblcol}{%
@@ -38,137 +38,53 @@
     \BookOriginalOutputDblCol
     \global\@colht=\dimexpr\textheight-\BookReserve\relax
   \else
-    \setbox\@outputbox=\vbox{%
-      \offinterlineskip
-      \vskip\BookReserve
-      \box\@outputbox
-    }%
+    \setbox\@outputbox=\vbox{\offinterlineskip\vskip\BookReserve\box\@outputbox}%
     \BookOriginalOutputDblCol
   \fi
 }
 \makeatother
-
-% Page header and separator lines
+% All ornaments are placed in physical page coordinates, not in the text flow.
 \AddToHook{shipout/foreground}{%
   \begin{tikzpicture}[remember picture,overlay]
-
-    \coordinate (TL) at
-      ([xshift=\BookMargin,yshift=-\BookMargin]
-       current page.north west);
-
-    \coordinate (TR) at
-      ([xshift=-\BookMargin,yshift=-\BookMargin]
-       current page.north east);
-
-    \coordinate (BL) at
-      ([xshift=\BookMargin,yshift=\BookMargin]
-       current page.south west);
-
-    \coordinate (BR) at
-      ([xshift=-\BookMargin,yshift=\BookMargin]
-       current page.south east);
-
-    \coordinate (CT) at
-      ([yshift=-\BookMargin]current page.north);
-
-    \coordinate (CB) at
-      ([yshift=\BookMargin]current page.south);
-
-    % Page number
-    \node[
-      anchor=north east,
-      inner sep=0pt,
-      font=\small\sffamily\bfseries,
-      text=ink
-    ] (PageNo) at (TR) {\thepage};
-
-    % School and team
-    \node[
-      anchor=north east,
-      inner sep=0pt,
-      font=\small\sffamily\bfseries,
-      text=ink
-    ] at ([xshift=-3mm]PageNo.north west)
-      {\BookSchool\enspace\textperiodcentered
-       \enspace\BookTeam};
-
-    % Middle vertical line
-    \draw[ink,line width=0.4pt,line cap=round]
-      (CT) -- ([yshift=4mm]CB);
-
-    % Right column horizontal line
-    \draw[ink,line width=0.4pt,line cap=round]
-      ([xshift=\BookGap,
-        yshift=\dimexpr-\BookReserve+2mm\relax]CT)
-      --
-      ([yshift=\dimexpr-\BookReserve+2mm\relax]TR);
-
-    % Bottom horizontal line
-    \draw[ink,line width=0.4pt,line cap=round]
-      (BL) -- (BR);
-
+    \coordinate (TL) at ([xshift=\BookMargin,yshift=-\BookTop]current page.north west);
+    \coordinate (TR) at ([xshift=-\BookMargin,yshift=-\BookTop]current page.north east);
+    \coordinate (BL) at ([xshift=\BookMargin,yshift=\BookBottom]current page.south west);
+    \coordinate (BR) at ([xshift=-\BookMargin,yshift=\BookBottom]current page.south east);
+    \coordinate (CT) at ([yshift=-\BookTop]current page.north);
+    \coordinate (CB) at ([yshift=\BookBottom]current page.south);
+    \node[anchor=north east,inner sep=0pt,font=\small\sffamily\bfseries,text=ink] (PageNo) at (TR) {\thepage};
+    \node[anchor=north east,inner sep=0pt,font=\small\sffamily\bfseries,text=ink] at ([xshift=-3mm]PageNo.north west) {\BookSchool\enspace\textperiodcentered\enspace\BookTeam};
+    \draw[ink,line width=0.4pt,line cap=round] (CT) -- ([yshift=4mm]CB);
+    \draw[ink,line width=0.4pt,line cap=round] ([xshift=\BookGap,yshift=\dimexpr-\BookReserve+2mm\relax]CT) -- ([yshift=\dimexpr-\BookReserve+2mm\relax]TR);
+    \draw[ink,line width=0.4pt,line cap=round] (BL) -- (BR);
   \end{tikzpicture}%
 }
 
-% Section titles
-\titleformat{\section}
-  {\Large\bfseries\sffamily\color{ink}}
-  {\thesection}{0.5em}{}
-
-\titleformat{\subsection}
-  {\large\bfseries\sffamily\color{ink}}
-  {\thesubsection}{0.5em}{}
-
-\titleformat{\subsubsection}
-  {\normalsize\bfseries\color{ink}}
-  {}{0pt}{}
-
-% Section spacing
-\titlespacing*{\section}{0pt}{11pt}{4pt}
-\titlespacing*{\subsection}{0pt}{8pt}{3pt}
-\titlespacing*{\subsubsection}{0pt}{5pt}{1pt}
-
+% Original v0.1 section typography, no colored heading box.
+\titleformat{\section}{\fontsize{11}{12.5}\selectfont\bfseries\sffamily\color{ink}}{\thesection}{0.5em}{}
+\titleformat{\subsection}{\fontsize{10}{11.5}\selectfont\bfseries\sffamily\color{ink}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{ink}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{5pt}{2pt}
+\titlespacing*{\subsection}{0pt}{3pt}{1pt}
+\titlespacing*{\subsubsection}{0pt}{3pt}{1pt}
 \setcounter{secnumdepth}{2}
 \setcounter{tocdepth}{2}
-
-% Table of contents
 \renewcommand{\contentsname}{Contents 目錄}
-
-\setlength{\cftbeforesecskip}{2pt}
+\setlength{\cftbeforesecskip}{1pt}
 \setlength{\cftbeforesubsecskip}{0pt}
 \setlength{\cftsecindent}{0pt}
 \setlength{\cftsubsecindent}{1em}
 \setlength{\cftsubsecnumwidth}{2.5em}
-
-\renewcommand{\cftsecfont}{\bfseries\small}
-\renewcommand{\cftsubsecfont}{\small}
-\renewcommand{\cfttoctitlefont}
-  {\Large\bfseries\sffamily\color{ink}}
-
-\renewcommand{\cftaftertoctitleskip}{4pt}
-
-% Code formatting
-\RecustomVerbatimEnvironment{Verbatim}{Verbatim}{
-  breaklines=true,
-  breakanywhere=true,
-  fontsize=\footnotesize,
-  tabsize=4
-}
-
+\renewcommand{\cftsecfont}{\bfseries\fontsize{8}{9.5}\selectfont}
+\renewcommand{\cftsubsecfont}{\fontsize{8}{9.5}\selectfont}
+\renewcommand{\cfttoctitlefont}{\fontsize{11}{12.5}\selectfont\bfseries\sffamily\color{ink}}
+\renewcommand{\cftaftertoctitleskip}{2pt}
+\RecustomVerbatimEnvironment{Verbatim}{Verbatim}{breaklines=true,breakanywhere=true,fontsize=\footnotesize,tabsize=4}
 \ifcsname Highlighting\endcsname
-  \RecustomVerbatimEnvironment{Highlighting}{Verbatim}{
-    commandchars=\\\{\},
-    breaklines=true,
-    breakanywhere=true,
-    fontsize=\footnotesize,
-    tabsize=4
-  }
+  \RecustomVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\},breaklines=true,breakanywhere=true,fontsize=\footnotesize,tabsize=4}
 \fi
-
-% Codebook banner
 \newcommand{\BookBanner}{%
-  {\LARGE\bfseries\sffamily\color{ink}\BookTitle\par}%
-  \vspace{2pt}%
-  {\small\BookSubtitle\enspace /\enspace\BookVersion\par}%
-  \vspace{5pt}\hrule\vspace{4pt}%
+  {\fontsize{14}{16}\selectfont\bfseries\sffamily\color{ink}\BookTitle\par}%
+  \vspace{1pt}{\small\BookSubtitle\enspace /\enspace\BookVersion\par}%
+  \vspace{2pt}\hrule\vspace{2pt}%
 }
