@@ -1,0 +1,30 @@
+name: Build Personal Codebook
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'personal/**'
+      - 'generate_personal.py'
+      - 'generate.py'
+      - 'template/layout.tex'
+      - 'config.json'
+      - '.github/workflows/personal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  personal:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PDF toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pandoc texlive-xetex texlive-latex-extra texlive-lang-chinese texlive-fonts-recommended fonts-noto-cjk fonts-dejavu lmodern texlive-pictures
+      - name: Build personal PDF
+        run: python3 generate_personal.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: personal-codebook
+          path: dist/personal.pdf
+          if-no-files-found: error
