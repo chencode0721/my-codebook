@@ -174,7 +174,7 @@ def transform(blocks, prefix, show_hash):
 
 def assemble(notes, config):
     doc = json.loads(run(['pandoc', '-f', READER, '-t', 'json'], input_text=''))
-    doc['blocks'] = [{'t': 'RawBlock', 'c': ['latex', r'\BookBanner\tableofcontents\vspace{2pt}']}]
+    doc['blocks'] = [{'t': 'RawBlock', 'c': ['latex', r'\BookContents']}]
     index = {}
     count = 0
     for n, (folder, files) in enumerate(entries(notes), 1):
@@ -269,7 +269,7 @@ def build(notes, config_path, output):
         (tmp / 'header.tex').write_text(header + '\n' + (ROOT / 'template/layout.tex').read_text(encoding='utf-8'), encoding='utf-8')
         cmd = ['pandoc', 'book.json', '-f', 'json', '-t', 'latex', '-s', '--highlight-style=tango',
                '-H', 'header.tex', '-o', 'codebook.tex', '-V', 'documentclass=article',
-               '-V', 'papersize=a4', '-V', 'fontsize=10pt', '-V', f'geometry=left={margin}mm,right={margin}mm,top={top}mm,bottom={bottom + 2}mm,noheadfoot',
+               '-V', 'papersize=a4', '-V', 'fontsize=10pt', '-V', f'geometry=left={margin}mm,right={margin}mm,top={top}mm,bottom={bottom + 4}mm,noheadfoot',
                '-V', 'mainfont=DejaVu Sans', '-V', 'sansfont=DejaVu Sans', '-V', 'monofont=DejaVu Sans Mono',
                '-V', 'CJKmainfont=Noto Sans CJK TC', '-V', 'CJKsansfont=Noto Sans CJK TC',
                '-V', 'CJKmonofont=Noto Sans Mono CJK TC', '-V', 'colorlinks=true', '-V', 'linkcolor=ink',
@@ -279,6 +279,12 @@ def build(notes, config_path, output):
         (tmp / 'tables.lua').write_text(TABLE_FILTER, encoding='utf-8')
         cmd += ['--lua-filter', 'tables.lua']
         run(cmd, tmp)
+        # Pandoc's unnumbered note headings need their own hyperlink anchor.
+        tex_path = tmp / 'codebook.tex'
+        tex = tex_path.read_text(encoding='utf-8')
+        tex = re.sub(r'(\\label\{note-\d+\}\s*)(?=\\addcontentsline\{toc\}\{subsection\})',
+                     lambda m: m.group(1) + r'\phantomsection' + '\n', tex)
+        tex_path.write_text(tex, encoding='utf-8')
         for _ in range(3):
             run(['xelatex', '-interaction=nonstopmode', '-halt-on-error', '-file-line-error', 'codebook.tex'], tmp)
         log = (tmp / 'codebook.log').read_text(encoding='utf-8', errors='replace')

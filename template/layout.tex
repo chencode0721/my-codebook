@@ -36,9 +36,13 @@
 \renewcommand{\@outputdblcol}{%
   \if@firstcolumn
     \BookOriginalOutputDblCol
-    \global\@colht=\dimexpr\textheight-\BookReserve\relax
+    \ifnum\value{page}=1\relax\ifBookWideContents\else
+      \global\@colht=\dimexpr\textheight-\BookReserve\relax\fi
+    \else\global\@colht=\dimexpr\textheight-\BookReserve\relax\fi
   \else
-    \setbox\@outputbox=\vbox{\offinterlineskip\vskip\BookReserve\box\@outputbox}%
+    \ifnum\value{page}=1\relax\ifBookWideContents\else
+      \setbox\@outputbox=\vbox{\offinterlineskip\vskip\BookReserve\box\@outputbox}\fi
+    \else\setbox\@outputbox=\vbox{\offinterlineskip\vskip\BookReserve\box\@outputbox}\fi%
     \BookOriginalOutputDblCol
   \fi
 }
@@ -54,7 +58,10 @@
     \coordinate (CB) at ([yshift=\BookBottom]current page.south);
     \node[anchor=north east,inner sep=0pt,font=\small\sffamily\bfseries,text=ink] (PageNo) at (TR) {\thepage};
     \node[anchor=north east,inner sep=0pt,font=\small\sffamily\bfseries,text=ink] at ([xshift=-3mm]PageNo.north west) {\BookSchool\enspace\textperiodcentered\enspace\BookTeam};
-    \draw[ink,line width=0.4pt,line cap=round] (CT) -- ([yshift=4mm]CB);
+    \ifnum\value{page}=1\relax\ifBookWideContents
+      \draw[ink,line width=0.4pt,line cap=round] ([yshift=-\BookTocHeight-\dbltextfloatsep]CT) -- ([yshift=4mm]CB);
+    \else\draw[ink,line width=0.4pt,line cap=round] (CT) -- ([yshift=4mm]CB);\fi
+    \else\draw[ink,line width=0.4pt,line cap=round] (CT) -- ([yshift=4mm]CB);\fi
     \draw[ink,line width=0.4pt,line cap=round] ([xshift=\BookGap,yshift=\dimexpr-\BookReserve+2mm\relax]CT) -- ([yshift=\dimexpr-\BookReserve+2mm\relax]TR);
     \draw[ink,line width=0.4pt,line cap=round] (BL) -- (BR);
   \end{tikzpicture}%
@@ -85,3 +92,57 @@
   \RecustomVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\},breaklines=true,breakanywhere=true,fontsize=\footnotesize,tabsize=4}
 \fi
 \newcommand{\BookBanner}{}
+
+% Three narrow contents columns, with the first starting at the top left.
+% The other two start below the stamp zone. Body remains two columns.
+\newif\ifBookWideContents
+\newsavebox{\BookTocBox}
+\newsavebox{\BookTocTitle}
+\newsavebox{\BookTocEntries}
+\newsavebox{\BookTocA}
+\newsavebox{\BookTocB}
+\newlength{\BookTocHeight}
+\newlength{\BookTocColWidth}
+\newlength{\BookTocTarget}
+\newlength{\BookTocTitleHeight}
+\setlength{\cftsubsecindent}{0pt}
+\setlength{\cftsecnumwidth}{1.2em}
+\setlength{\cftsubsecnumwidth}{2em}
+\renewcommand{\cftsecleader}{\hfill}
+\renewcommand{\cftsubsecleader}{\hfill}
+\cftsetpnumwidth{1.8em}
+\cftsetrmarg{2em}
+\renewcommand{\cftsecpagefont}{\bfseries\fontsize{8}{9.5}\selectfont}
+\renewcommand{\cftsubsecpagefont}{\fontsize{8}{9.5}\selectfont}
+\makeatletter
+\newcommand{\BookTocSetup}{\hsize=\BookTocColWidth\linewidth=\hsize\columnwidth=\hsize\setlength{\parskip}{0pt}}
+\newcommand{\BookContents}{%
+  \setlength{\BookTocColWidth}{\dimexpr(\textwidth-6mm)/3\relax}%
+  \setbox\BookTocTitle=\vbox{\BookTocSetup\noindent{\cfttoctitlefont\contentsname}\par\vskip 2pt}%
+  \setlength{\BookTocTitleHeight}{\dimexpr\ht\BookTocTitle+\dp\BookTocTitle\relax}%
+  \setbox\BookTocEntries=\vbox{\BookTocSetup\@input{\jobname.toc}}%
+  \setlength{\BookTocTarget}{\dimexpr(\ht\BookTocEntries+\dp\BookTocEntries+\BookTocTitleHeight+\BookReserve*2)/3+5pt\relax}%
+  \ifdim\BookTocTarget<\BookReserve\setlength{\BookTocTarget}{\BookReserve}\fi
+  \ifdim\BookTocTarget<\dimexpr\textheight-50mm\relax
+    \setbox\BookTocA=\vsplit\BookTocEntries to \dimexpr\BookTocTarget-\BookTocTitleHeight\relax
+    \setbox\BookTocB=\vsplit\BookTocEntries to \dimexpr\BookTocTarget-\BookReserve\relax
+    \ifdim\dimexpr\ht\BookTocEntries+\dp\BookTocEntries+\BookReserve\relax>\BookTocTarget
+      \setlength{\BookTocTarget}{\dimexpr\ht\BookTocEntries+\dp\BookTocEntries+\BookReserve\relax}%
+    \fi
+    \setbox\BookTocBox=\vbox{\offinterlineskip\hbox to \textwidth{%
+      \vbox to \BookTocTarget{\BookTocSetup\unvbox\BookTocTitle\unvbox\BookTocA\vfil}\hfil
+      \vrule width 0.3pt height \dimexpr\BookTocTarget-\BookReserve\relax depth 0pt\hfil
+      \vbox to \BookTocTarget{\BookTocSetup\vskip\BookReserve\unvbox\BookTocB\vfil}\hfil
+      \vrule width 0.3pt height \dimexpr\BookTocTarget-\BookReserve\relax depth 0pt\hfil
+      \vbox to \BookTocTarget{\BookTocSetup\vskip\BookReserve\unvbox\BookTocEntries\vfil}%
+    }\vskip 2pt\hrule height 0.4pt\vskip 2pt}%
+    \setlength{\BookTocHeight}{\dimexpr\ht\BookTocBox+\dp\BookTocBox\relax}%
+    \if@filesw\newwrite\tf@toc\immediate\openout\tf@toc\jobname.toc\relax\fi
+    \global\BookWideContentstrue
+    \setlength{\dbltextfloatsep}{3pt}%
+    \twocolumn[\box\BookTocBox]%
+  \else
+    \global\BookWideContentsfalse\tableofcontents\vspace{2pt}%
+  \fi
+}
+\makeatother
