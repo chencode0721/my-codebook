@@ -2,7 +2,7 @@
   "title": "Personal Codebook",
   "subtitle": "競程筆記 · C++ / UVA / Codeforces",
   "version": "v0.2",
-  "show_hash": true,
+  "show_hash": false,
   "columns": 2,
   "categories": {
     "01_Data_Structure": "Data Structure 資料結構",
