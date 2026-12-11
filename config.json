@@ -5,11 +5,8 @@
   "show_hash": true,
   "columns": 2,
   "categories": {
-    "01_Basic": "Basic 基礎語法",
-    "02_Math": "Math 數學",
-    "03_Algorithm": "Algorithm 演算法",
-    "04_Geometry": "Geometry 幾何",
-    "05_Mistakes": "Mistakes 錯誤紀錄"
+    "01_Data_Structure": "Data Structure 資料結構",
+    "02_Graph": "Graph 圖論"
   },
   "school": "NFU",
   "team": "Ctrl C + Ctrl V",

@@ -128,11 +128,13 @@ def assemble(notes, config):
     count = 0
     for n, (folder, files) in enumerate(entries(notes), 1):
         doc['blocks'].append(heading(1, category_title(folder, config), f'category-{n}'))
+        source_counter = 0
         for path in files:
             count += 1
             ident = f'note-{count}'
             title = re.sub(r'^\d+[_ -]*', '', path.stem).replace('_', ' ')
             problems = []
+            unnumbered = False
             if path.suffix.lower() == '.md':
                 note = json.loads(run(['pandoc', '-f', READER, '-t', 'json', path]))
                 blocks = note['blocks']
@@ -142,9 +144,20 @@ def assemble(notes, config):
                 elif 'title' in meta:
                     title = plain(meta['title'])
                 problems = metadata_problems(meta)
+                unnumbered = meta.get("unnumbered", {}).get("c") is True
             else:
                 blocks = [{'t': 'CodeBlock', 'c': [['', [LANG[path.suffix.lower()]], []], path.read_text(encoding='utf-8-sig').rstrip('\n')]}]
-            doc['blocks'].append(heading(2, title, ident))
+            note_heading = heading(2, title, ident)
+            if unnumbered:
+                note_heading['c'][1][1].append('unnumbered')
+                source_match = re.match(r'^\d+\.(\d+)(?:\.\d+)?\s', title)
+                if source_match:
+                    source_counter = max(source_counter, int(source_match.group(1)))
+            elif source_counter:
+                doc['blocks'].append({'t': 'RawBlock', 'c': ['latex',
+                    r'\setcounter{subsection}{' + str(source_counter) + '}']})
+                source_counter += 1
+            doc['blocks'].append(note_heading)
             if problems:
                 doc['blocks'].append(para('題目：' + ' / '.join(problems)))
                 for problem in problems:
