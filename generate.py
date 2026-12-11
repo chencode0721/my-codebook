@@ -16,6 +16,57 @@ LANG = {'.cpp': 'cpp', '.hpp': 'cpp', '.cc': 'cpp', '.c': 'c', '.h': 'c',
 READER = 'markdown+yaml_metadata_block+tex_math_dollars+fenced_code_blocks-raw_tex-raw_html'
 
 
+# Embedded Pandoc Lua filter: no additional file to install.
+TABLE_FILTER = r'''
+-- Render each ordinary Markdown table row separately so TeX may break between rows.
+local function latex(blocks)
+  return pandoc.write(pandoc.Pandoc(blocks), 'latex', {wrap_text='none'}):gsub('%s+$','')
+end
+local function raw(s) return pandoc.RawBlock('latex',s) end
+function Table(t)
+  local n=#t.colspecs
+  if n==0 then return {} end
+  local specs,weights,total={}, {},0
+  for i,s in ipairs(t.colspecs) do
+    weights[i]=(s[2] and s[2]>0) and s[2] or 1/n
+    total=total+weights[i]
+  end
+  for i,s in ipairs(t.colspecs) do
+    local align=({AlignRight='\\raggedleft',AlignCenter='\\centering'})[tostring(s[1])] or '\\raggedright'
+    specs[i]=string.format('>{%s\\arraybackslash}p{\\dimexpr%.8f\\linewidth-2\\tabcolsep-1pt\\relax}',align,weights[i]/total)
+  end
+  local out=pandoc.List()
+  local caption=latex(t.caption.long)
+  if caption~='' then out:insert(raw('\\noindent{\\small\\bfseries\\color{ink} '..caption..'}\\par\\nopagebreak[4]')) end
+  local rows={}
+  local function add(rs,head)
+    for _,r in ipairs(rs) do
+      local cells={}; local nonempty=false
+      if #r.cells~=n then error('Codebook tables require ordinary cells without merged rows/columns') end
+      for _,c in ipairs(r.cells) do
+        if c.row_span~=1 or c.col_span~=1 then error('Codebook tables do not support merged cells') end
+        local s=latex(c.contents)
+        if s~='' then nonempty=true end
+        if head then s='\\bfseries\\color{ink} '..s end
+        cells[#cells+1]=s
+      end
+      if nonempty or not head then rows[#rows+1]={cells=cells,head=head} end
+    end
+  end
+  add(t.head.rows,true)
+  for _,b in ipairs(t.bodies) do add(b.head,true); add(b.body,false) end
+  add(t.foot.rows,false)
+  if #rows==0 then return out end
+  out:insert(raw('\\par\\begingroup\\small\\setlength{\\tabcolsep}{3pt}\\renewcommand{\\arraystretch}{1.15}\\setlength{\\parskip}{0pt}'))
+  for i,r in ipairs(rows) do
+    local top=i==1 and '\\hline ' or ''
+    out:insert(raw('\\noindent\\begin{tabular}{'..table.concat(specs)..'}'..top..table.concat(r.cells,' & ')..' \\\\ \\hline\\end{tabular}\\par'..(r.head and i<#rows and '\\nopagebreak[4]' or '')))
+  end
+  out:insert(raw('\\endgroup\\par\\smallskip'))
+  return out
+end
+'''
+
 def run(args, cwd=ROOT, input_text=None):
     result = subprocess.run([str(a) for a in args], cwd=cwd, text=True,
                             encoding='utf-8', errors='replace', input=input_text,
@@ -221,6 +272,8 @@ def build(notes, config_path, output):
                '-M', 'title-meta=' + config.get('title', 'Personal Codebook')]
         if config.get('columns', 2) == 2:
             cmd += ['-V', 'classoption=twocolumn']
+        (tmp / 'tables.lua').write_text(TABLE_FILTER, encoding='utf-8')
+        cmd += ['--lua-filter', 'tables.lua']
         run(cmd, tmp)
         for _ in range(3):
             run(['xelatex', '-interaction=nonstopmode', '-halt-on-error', '-file-line-error', 'codebook.tex'], tmp)
