@@ -78,13 +78,10 @@
 \renewcommand{\cftsecfont}{\bfseries\fontsize{8}{9.5}\selectfont}
 \renewcommand{\cftsubsecfont}{\fontsize{8}{9.5}\selectfont}
 \renewcommand{\cfttoctitlefont}{\fontsize{11}{12.5}\selectfont\bfseries\sffamily\color{ink}}
+\setlength{\cftbeforetoctitleskip}{0pt}
 \renewcommand{\cftaftertoctitleskip}{2pt}
 \RecustomVerbatimEnvironment{Verbatim}{Verbatim}{breaklines=true,breakanywhere=true,fontsize=\footnotesize,tabsize=4}
 \ifcsname Highlighting\endcsname
   \RecustomVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\},breaklines=true,breakanywhere=true,fontsize=\footnotesize,tabsize=4}
 \fi
-\newcommand{\BookBanner}{%
-  {\fontsize{14}{16}\selectfont\bfseries\sffamily\color{ink}\BookTitle\par}%
-  \vspace{1pt}{\small\BookSubtitle\enspace /\enspace\BookVersion\par}%
-  \vspace{2pt}\hrule\vspace{2pt}%
-}
+\newcommand{\BookBanner}{}
